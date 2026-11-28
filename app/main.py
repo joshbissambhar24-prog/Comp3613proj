@@ -8,6 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import RedirectResponse
 
 from app.config import get_settings
+from app.demo_gate import demo_gate
 from app.routers import api_router, router, static_files, templates
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,10 @@ async def recover_uninitialized_db(request: Request, call_next):
             if request.method.upper() == "GET":
                 return RedirectResponse(url=str(request.url), status_code=303)
             raise
+
+
+# Outer access gate for classroom demonstrations; /health remains public.
+app.middleware('http')(demo_gate)
 
 
 @app.get("/health")
