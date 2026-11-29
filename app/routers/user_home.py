@@ -49,11 +49,29 @@ async def user_home_view(request: Request, user: AuthDep, db: SessionDep):
     kind = request.query_params.get("kind", "all")
     if kind not in {"all", "job", "event"}:
         kind = "all"
-    published = boards.browse_published(kind=None if kind == "all" else kind) if verified else []
-    submitted = db.exec(
+    # Filters are display-only and never weaken the verified-alumni check.
+    search = request.query_params.get("q", "").strip()[:80]
+    mine_filter = request.query_params.get("mine", "all")
+    if mine_filter not in {"all", "pending", "published", "rejected"}:
+        mine_filter = "all"
+    updates_filter = request.query_params.get("updates", "all")
+    if updates_filter not in {"all", "listing", "campaign"}:
+        updates_filter = "all"
+
+    all_published = boards.browse_published() if verified else []
+    published = [row for row in all_published if kind == "all" or row["kind"] == kind]
+    if search and verified:
+        needle = search.casefold()
+        published = [row for row in published if needle in row["title"].casefold() or needle in row["body"].casefold()]
+
+    all_submitted = db.exec(
         select(Listing).where(Listing.author_id == user.id).order_by(Listing.id.desc())
     ).all()
-    inbox = notifications.inbox(user.id) if verified else []
+    submitted = [row for row in all_submitted if mine_filter == "all" or row.status == mine_filter]
+
+    all_notifications = notifications.inbox(user.id) if verified else []
+    inbox = [item for item in all_notifications if updates_filter == "all"
+             or item["event_type"] == ("listing.published" if updates_filter == "listing" else "campaign.sent")]
     status_code = request.query_params.get("status", "")
 
     return templates.TemplateResponse(
@@ -66,6 +84,12 @@ async def user_home_view(request: Request, user: AuthDep, db: SessionDep):
             "submissions": submitted,
             "inbox": inbox,
             "kind": kind,
+            "q": search,
+            "mine_filter": mine_filter,
+            "updates_filter": updates_filter,
+            "total_published": len(all_published),
+            "total_submissions": len(all_submitted),
+            "total_notifications": len(all_notifications),
             "csrf_token": _csrf_token(request),
             "notice": _MESSAGES.get(status_code, ""),
         },
