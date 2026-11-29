@@ -1,14 +1,113 @@
 {% extends "authenticated-base.html" %}
-{% block title %}Home · CampusWire{% endblock %}
-
+{% block title %}Alumni dashboard · CampusWire{% endblock %}
+{% block internal_css %}
+<style>
+.cw-portal{--cw-ink:#123a43;--cw-teal:#0d6772;--cw-border:#d9e6e7;--cw-sub:#688087;display:grid;gap:1.3rem}
+.cw-portal .cw-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.cw-portal h1{font-size:clamp(1.6rem,3vw,2.25rem);margin:0;color:#0c3e48}
+.cw-portal h2{font-family:var(--brand-font-display);font-size:1.13rem;letter-spacing:-.025em;color:#103d47;margin:0}
+.cw-portal .cw-kicker{font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;font-weight:700;color:#217e86;margin-bottom:.35rem}
+.cw-portal .cw-muted{color:var(--cw-sub);font-size:.9rem;line-height:1.55}
+.cw-portal .cw-status{font-size:.76rem;font-weight:750;padding:.35rem .65rem;border-radius:99px;background:#dff2eb;color:#17604b;white-space:nowrap}
+.cw-portal .cw-status.wait{background:#fff0d6;color:#8c5b0f}.cw-portal .cw-status.rejected{background:#fce6e2;color:#883d32}
+.cw-portal .cw-notice{border:1px solid #aedbc8;background:#ebfbf2;color:#175744;border-radius:11px;padding:.85rem 1rem;font-weight:650}
+.cw-portal .cw-panel{border:1px solid var(--cw-border);background:#fff;border-radius:14px;padding:1.2rem;box-shadow:0 8px 24px rgba(13,49,54,.045)}
+.cw-portal .cw-panel-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.cw-portal .cw-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.cw-portal .cw-stat{border:1px solid var(--cw-border);background:#f6faf9;border-radius:12px;padding:1rem}
+.cw-portal .cw-stat strong{display:block;font:700 1.7rem var(--brand-font-display);color:var(--cw-ink);line-height:1.2}
+.cw-portal .cw-stat span{color:var(--cw-sub);font-size:.78rem}
+.cw-portal .cw-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:1.2rem;align-items:start}
+.cw-portal .cw-list{list-style:none;padding:0;margin:0;display:grid;gap:.7rem}
+.cw-portal .cw-item{padding:1rem;background:#fafcfb;border:1px solid var(--cw-border);border-radius:10px;min-width:0}
+.cw-portal .cw-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;font-size:.77rem;color:var(--cw-sub);margin-bottom:.45rem}
+.cw-portal .cw-type{background:#e5f3f2;border-radius:99px;color:var(--cw-teal);font-weight:700;padding:.15rem .55rem;text-transform:capitalize}
+.cw-portal .cw-item h3{font-size:1rem;font-weight:750;color:var(--cw-ink);margin:0 0 .4rem;overflow-wrap:anywhere}
+.cw-portal .cw-item p{margin:0;color:#49636a;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}
+.cw-portal .cw-form{display:grid;gap:.75rem}
+.cw-portal label{display:grid;gap:.25rem;font-size:.83rem;font-weight:700;color:#23505a}
+.cw-portal input,.cw-portal select,.cw-portal textarea{width:100%;border:1px solid #bbd0d1;border-radius:8px;padding:.64rem .7rem;background:#fff;color:#123a43;font:inherit}
+.cw-portal input:focus,.cw-portal select:focus,.cw-portal textarea:focus{outline:2px solid #61afba;outline-offset:1px}
+.cw-portal .cw-btn{border:0;border-radius:9px;padding:.7rem 1rem;background:#0e6b78;color:white;font-weight:750;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.cw-portal .cw-btn:hover{background:#0a4c58;color:#fff}
+.cw-portal .cw-links{display:flex;gap:.4rem;flex-wrap:wrap}
+.cw-portal .cw-links a{border:1px solid var(--cw-border);border-radius:99px;padding:.32rem .7rem;font-size:.8rem;text-decoration:none;color:var(--cw-ink);font-weight:700}
+.cw-portal .cw-links a.active{background:#0e6b78;border-color:#0e6b78;color:#fff}
+.cw-portal .cw-empty{padding:1.1rem;text-align:center;color:#69858a;border:1px dashed #c4d7d8;border-radius:9px;background:#fbfdfd;font-size:.89rem}
+.cw-portal .cw-callout{border-left:4px solid #e89b4a;padding:.9rem 1rem;background:#fff8ed;border-radius:0 9px 9px 0;color:#664e2d;font-size:.9rem}
+@media(max-width:740px){.cw-portal .cw-grid{grid-template-columns:1fr}.cw-portal .cw-stats{gap:.5rem}.cw-portal .cw-stat{padding:.7rem}.cw-portal .cw-stat strong{font-size:1.35rem}}
+</style>
+{% endblock %}
 {% block subpage_content %}
-<h1>Alumni boards</h1>
-<p>
-  Browse published boards and track campaign notifications through the CampusWire API.
-  Seed listings and accounts are ready after <code>python manage.py init</code>.
-</p>
-<div class="app-actions">
-  <a href="/docs">Open API docs</a>
-  <a class="secondary" href="/api/boards">Browse boards</a>
+<div class="cw-portal">
+  <header class="cw-heading">
+    <div>
+      <div class="cw-kicker">Alumni / Opportunity hub</div>
+      <h1>Welcome, {{ (user.display_name or user.username)|e }}</h1>
+      <div class="cw-muted">Explore approved opportunities and stay connected with the graduate community.</div>
+    </div>
+    {% if verified %}<span class="cw-status">● Verified alumni</span>{% else %}<span class="cw-status wait">● Verification required</span>{% endif %}
+  </header>
+
+  {% if notice %}<div role="status" class="cw-notice">{{ notice|e }}</div>{% endif %}
+
+  {% if not verified %}
+  <div class="cw-callout" role="note">Your account cannot access published boards or announcements until it has been verified by an authorized administrator. Email verification in this starter is a classroom-only stub; do not enter real personal information.</div>
+  {% endif %}
+
+  <div class="cw-stats" aria-label="Dashboard statistics">
+    <div class="cw-stat"><strong>{{ published|length }}</strong><span>Published opportunities shown</span></div>
+    <div class="cw-stat"><strong>{{ submissions|length }}</strong><span>My submissions</span></div>
+    <div class="cw-stat"><strong>{{ inbox|length }}</strong><span>Notifications</span></div>
+  </div>
+
+  <div class="cw-grid">
+    <section class="cw-panel" aria-labelledby="boards-title">
+      <div class="cw-panel-head">
+        <div><div class="cw-kicker">Discover</div><h2 id="boards-title">Jobs &amp; events</h2></div>
+        {% if verified %}<nav class="cw-links" aria-label="Filter opportunities"><a href="/app?kind=all" class="{{ 'active' if kind == 'all' else '' }}">All</a><a href="/app?kind=job" class="{{ 'active' if kind == 'job' else '' }}">Jobs</a><a href="/app?kind=event" class="{{ 'active' if kind == 'event' else '' }}">Events</a></nav>{% endif %}
+      </div>
+      {% if published %}
+      <ul class="cw-list">
+        {% for item in published %}
+        <li class="cw-item">
+          <div class="cw-meta"><span class="cw-type">{{ item.kind|e }}</span><span>Listing #{{ item.id }}</span></div>
+          <h3>{{ item.title|e }}</h3><p>{{ item.body|e }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="cw-empty">{% if verified %}No published opportunities in this category yet.{% else %}Boards become available after verification.{% endif %}</div>{% endif %}
+    </section>
+
+    <section class="cw-panel" aria-labelledby="submit-title">
+      <div class="cw-kicker">Contribute</div><h2 id="submit-title">Submit an opportunity</h2>
+      <div class="cw-muted" style="margin:.5rem 0 1rem">Job and event submissions are reviewed before publication.</div>
+      {% if verified %}
+      <form class="cw-form" action="/app/listings" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+        <label for="new-kind">Listing type<select id="new-kind" name="kind" required><option value="job">Job opportunity</option><option value="event">Alumni event</option></select></label>
+        <label for="new-title">Title<input id="new-title" name="title" minlength="3" maxlength="120" required placeholder="e.g. Graduate software engineer"></label>
+        <label for="new-body">Description<textarea id="new-body" name="body" rows="5" minlength="5" maxlength="2000" required placeholder="What should alumni know?"></textarea></label>
+        <button class="cw-btn" type="submit">Submit for approval</button>
+      </form>
+      {% else %}<div class="cw-empty">Submission is unavailable until your account is verified.</div>{% endif %}
+    </section>
+  </div>
+
+  <div class="cw-grid">
+    <section class="cw-panel" aria-labelledby="notify-title">
+      <div class="cw-panel-head"><div><div class="cw-kicker">Observer notifications</div><h2 id="notify-title">My updates</h2></div><a href="/app" class="cw-muted">Refresh updates</a></div>
+      {% if inbox %}<ul class="cw-list">{% for msg in inbox %}
+        <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ 'Campaign' if msg.event_type == 'campaign.sent' else 'Listing' }}</span><span>{{ msg.created_at|e }}</span></div><p>{{ msg.message|e }}</p></li>
+      {% endfor %}</ul>{% else %}<div class="cw-empty">No notifications yet. New listings and campaigns will appear here after approval.</div>{% endif %}
+    </section>
+    <section class="cw-panel" aria-labelledby="mine-title">
+      <div class="cw-kicker">My activity</div><h2 id="mine-title">Submitted listings</h2>
+      <div style="height:.75rem"></div>
+      {% if submissions %}<ul class="cw-list">{% for item in submissions %}
+        <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ item.kind|e }}</span><span class="cw-status {{ 'wait' if item.status == 'pending' else ('rejected' if item.status == 'rejected' else '') }}">{{ item.status|e }}</span></div><h3>{{ item.title|e }}</h3></li>
+      {% endfor %}</ul>{% else %}<div class="cw-empty">You haven't submitted an opportunity yet.</div>{% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}
