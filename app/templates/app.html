@@ -36,6 +36,15 @@
 .cw-portal .cw-empty{padding:1.1rem;text-align:center;color:#69858a;border:1px dashed #c4d7d8;border-radius:9px;background:#fbfdfd;font-size:.89rem}
 .cw-portal .cw-callout{border-left:4px solid #e89b4a;padding:.9rem 1rem;background:#fff8ed;border-radius:0 9px 9px 0;color:#664e2d;font-size:.9rem}
 @media(max-width:740px){.cw-portal .cw-grid{grid-template-columns:1fr}.cw-portal .cw-stats{gap:.5rem}.cw-portal .cw-stat{padding:.7rem}.cw-portal .cw-stat strong{font-size:1.35rem}}
+
+.cw-portal .cw-filterbar{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin:.7rem 0 .9rem}
+.cw-portal .cw-filterbar input{flex:1;min-width:155px;max-width:100%;padding:.55rem .7rem}
+.cw-portal .cw-filterbar button{border:0;border-radius:8px;background:#0e6b78;color:white;padding:.58rem .9rem;font-weight:700;cursor:pointer}
+.cw-portal .cw-filterbar a{font-size:.82rem;font-weight:700;color:#0e6b78}
+.cw-portal .cw-pills{display:flex;gap:.35rem;flex-wrap:wrap;margin:.6rem 0}
+.cw-portal .cw-pills a{border:1px solid var(--cw-border);padding:.3rem .62rem;border-radius:50px;font-size:.8rem;text-decoration:none;color:#19434b}
+.cw-portal .cw-pills a[aria-current="page"]{background:#0e6b78;color:#fff;border-color:#0e6b78}
+.cw-portal .cw-smallnote{font-size:.8rem;color:#5c7680;margin:.35rem 0 .65rem}
 </style>
 {% endblock %}
 {% block subpage_content %}
@@ -56,17 +65,26 @@
   {% endif %}
 
   <div class="cw-stats" aria-label="Dashboard statistics">
-    <div class="cw-stat"><strong>{{ published|length }}</strong><span>Published opportunities shown</span></div>
-    <div class="cw-stat"><strong>{{ submissions|length }}</strong><span>My submissions</span></div>
-    <div class="cw-stat"><strong>{{ inbox|length }}</strong><span>Notifications</span></div>
+    <div class="cw-stat"><strong>{{ total_published }}</strong><span>Published opportunities shown</span></div>
+    <div class="cw-stat"><strong>{{ total_submissions }}</strong><span>My submissions</span></div>
+    <div class="cw-stat"><strong>{{ total_notifications }}</strong><span>Notifications</span></div>
   </div>
 
   <div class="cw-grid">
     <section class="cw-panel" aria-labelledby="boards-title">
       <div class="cw-panel-head">
         <div><div class="cw-kicker">Discover</div><h2 id="boards-title">Jobs &amp; events</h2></div>
-        {% if verified %}<nav class="cw-links" aria-label="Filter opportunities"><a href="/app?kind=all" class="{{ 'active' if kind == 'all' else '' }}">All</a><a href="/app?kind=job" class="{{ 'active' if kind == 'job' else '' }}">Jobs</a><a href="/app?kind=event" class="{{ 'active' if kind == 'event' else '' }}">Events</a></nav>{% endif %}
+        {% if verified %}<nav class="cw-links" aria-label="Filter opportunities"><a href="/app?kind=all&amp;q={{ q|urlencode }}" class="{{ 'active' if kind == 'all' else '' }}">All</a><a href="/app?kind=job&amp;q={{ q|urlencode }}" class="{{ 'active' if kind == 'job' else '' }}">Jobs</a><a href="/app?kind=event&amp;q={{ q|urlencode }}" class="{{ 'active' if kind == 'event' else '' }}">Events</a></nav>{% endif %}
       </div>
+      {% if verified %}
+      <form class="cw-filterbar" action="/app" method="get" role="search" aria-label="Search published opportunities">
+        <input type="hidden" name="kind" value="{{ kind|e }}">
+        <input type="search" name="q" value="{{ q|e }}" maxlength="80" placeholder="Search job titles or descriptions" aria-label="Search jobs and events">
+        <button type="submit">Search</button>
+        {% if q %}<a href="/app?kind={{ kind|e }}">Clear</a>{% endif %}
+      </form>
+      <p class="cw-smallnote">Showing {{ published|length }} of {{ total_published }} published opportunities</p>
+      {% endif %}
       {% if published %}
       <ul class="cw-list">
         {% for item in published %}
@@ -97,13 +115,24 @@
   <div class="cw-grid">
     <section class="cw-panel" aria-labelledby="notify-title">
       <div class="cw-panel-head"><div><div class="cw-kicker">Observer notifications</div><h2 id="notify-title">My updates</h2></div><a href="/app" class="cw-muted">Refresh updates</a></div>
+      {% if verified %}
+      <nav class="cw-pills" aria-label="Filter notifications">
+        <a href="/app?updates=all" {% if updates_filter == 'all' %}aria-current="page"{% endif %}>All</a>
+        <a href="/app?updates=listing" {% if updates_filter == 'listing' %}aria-current="page"{% endif %}>Listings</a>
+        <a href="/app?updates=campaign" {% if updates_filter == 'campaign' %}aria-current="page"{% endif %}>Campaigns</a>
+      </nav>
+      {% endif %}
       {% if inbox %}<ul class="cw-list">{% for msg in inbox %}
         <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ 'Campaign' if msg.event_type == 'campaign.sent' else 'Listing' }}</span><span>{{ msg.created_at|e }}</span></div><p>{{ msg.message|e }}</p></li>
       {% endfor %}</ul>{% else %}<div class="cw-empty">No notifications yet. New listings and campaigns will appear here after approval.</div>{% endif %}
     </section>
     <section class="cw-panel" aria-labelledby="mine-title">
       <div class="cw-kicker">My activity</div><h2 id="mine-title">Submitted listings</h2>
-      <div style="height:.75rem"></div>
+      <nav class="cw-pills" aria-label="Filter my submissions">
+        {% for filter_value in ['all','pending','published','rejected'] %}
+        <a href="/app?mine={{ filter_value }}" {% if mine_filter == filter_value %}aria-current="page"{% endif %}>{{ filter_value|capitalize }}</a>
+        {% endfor %}
+      </nav>
       {% if submissions %}<ul class="cw-list">{% for item in submissions %}
         <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ item.kind|e }}</span><span class="cw-status {{ 'wait' if item.status == 'pending' else ('rejected' if item.status == 'rejected' else '') }}">{{ item.status|e }}</span></div><h3>{{ item.title|e }}</h3></li>
       {% endfor %}</ul>{% else %}<div class="cw-empty">You haven't submitted an opportunity yet.</div>{% endif %}
