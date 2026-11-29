@@ -9,8 +9,11 @@ import secrets
 
 from fastapi import Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlmodel import select
 
 from app.dependencies.auth import AdminDep
+from app.dependencies.session import SessionDep
+from app.models.listing import Listing
 from app.services import boards, campaigns
 from . import router, templates
 
@@ -21,6 +24,7 @@ _MESSAGES = {
     "rejected": "Listing rejected. No publication notification was sent.",
     "campaign-created": "Campaign draft saved. Review it before sending.",
     "campaign-sent": "Campaign sent to the verified-alumni in-app audience.",
+    "campaign-cancelled": "Campaign draft cancelled. No notifications were sent.",
     "campaign-warning": "Campaign marked sent, but one or more notification deliveries failed.",
     "invalid": "Action could not be completed. Check the form or listing status.",
 }
@@ -41,10 +45,32 @@ def _require_csrf(request: Request, supplied: str) -> None:
 
 
 @router.get("/admin", response_class=HTMLResponse, name="admin_home_view")
-async def admin_home_view(request: Request, user: AdminDep):
-    """Manage pending listings and campaign drafts in a usable web interface."""
-    pending = boards.list_pending()
+async def admin_home_view(request: Request, user: AdminDep, db: SessionDep):
+    """Manage pending listings, recent decisions and campaign drafts."""
+    all_pending = boards.list_pending()
+    search = request.query_params.get("q", "").strip()[:80]
+    kind = request.query_params.get("kind", "all")
+    if kind not in {"all", "job", "event"}:
+        kind = "all"
+    pending = [row for row in all_pending if (kind == "all" or row["kind"] == kind)]
+    if search:
+        needle = search.casefold()
+        pending = [row for row in pending if needle in row["title"].casefold() or needle in row["body"].casefold()]
+
+    # Admin-only historical decisions. No schema migration required.
+    history = db.exec(
+        select(Listing)
+        .where(Listing.status.in_(["published", "rejected"]))
+        .order_by(Listing.id.desc())
+        .limit(25)
+    ).all()
+
     campaigns_list = campaigns.list_campaigns()
+    campaign_filter = request.query_params.get("campaign", "all")
+    if campaign_filter not in {"all", "draft", "sent", "cancelled"}:
+        campaign_filter = "all"
+    visible_campaigns = [row for row in campaigns_list
+                         if campaign_filter == "all" or row["status"] == campaign_filter]
     alert = request.query_params.get("status", "")
     return templates.TemplateResponse(
         request=request,
@@ -52,7 +78,13 @@ async def admin_home_view(request: Request, user: AdminDep):
         context={
             "user": user,
             "pending": pending,
+            "pending_total": len(all_pending),
+            "q": search,
+            "kind": kind,
+            "history": history,
             "campaigns": campaigns_list,
+            "visible_campaigns": visible_campaigns,
+            "campaign_filter": campaign_filter,
             "csrf_token": _csrf_token(request),
             "notice": _MESSAGES.get(alert, ""),
         },
@@ -107,4 +139,14 @@ async def send_campaign_ui(
     state = "invalid"
     if result.get("ok"):
         state = "campaign-warning" if result.get("notification_failures", 0) else "campaign-sent"
+    return RedirectResponse(f"/admin?status={state}", status_code=303)
+
+@router.post("/admin/campaigns/{campaign_id}/cancel")
+async def cancel_campaign_ui(
+    campaign_id: int, request: Request, user: AdminDep, csrf_token: str = Form(...)
+):
+    """Cancel an unsent draft without emitting an Observer notification."""
+    _require_csrf(request, csrf_token)
+    result = campaigns.cancel_draft(user.id, campaign_id)
+    state = "campaign-cancelled" if result.get("ok") else "invalid"
     return RedirectResponse(f"/admin?status={state}", status_code=303)
