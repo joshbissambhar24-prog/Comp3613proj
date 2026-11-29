@@ -60,3 +60,20 @@ def send_campaign(admin_id: int, campaign_id: int) -> dict[str, Any]:
         "message": f"Campaign: {row['subject']} - {row['body'][:120]}",
     })
     return {"ok": True, "campaign": row, "notification_failures": report.failed}
+
+def cancel_draft(admin_id: int, campaign_id: int) -> dict[str, Any]:
+    """Cancel an unsent campaign. Never send a notification for cancellation."""
+    user = get_user(admin_id)
+    if not user or user["role"] != "admin":
+        return {"ok": False, "error": "admin only"}
+    with Session(engine) as session:
+        campaign = session.get(Campaign, campaign_id)
+        if campaign is None:
+            return {"ok": False, "error": "campaign not found"}
+        if campaign.status != "draft":
+            return {"ok": False, "error": "only drafts can be cancelled"}
+        campaign.status = "cancelled"
+        session.add(campaign)
+        session.commit()
+        session.refresh(campaign)
+        return {"ok": True, "campaign": campaign.model_dump()}

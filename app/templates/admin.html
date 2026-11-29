@@ -36,6 +36,17 @@
 .cwa .empty{border:1px dashed #bfd3d6;border-radius:9px;background:#fcfefe;text-align:center;color:#69858a;padding:1.15rem;font-size:.87rem}
 .cwa .note{border-left:4px solid #d9a75b;padding:.8rem 1rem;color:#675537;background:#fff9ee;border-radius:0 9px 9px 0;font-size:.83rem}
 @media(max-width:740px){.cwa .grid{grid-template-columns:1fr}.cwa .stats{gap:.5rem}.cwa .stat{padding:.65rem}.cwa .stat strong{font-size:1.3rem}}
+
+.cwa .filters{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin:.65rem 0 1rem}
+.cwa .filters input,.cwa .filters select{width:auto;flex:1;min-width:130px;max-width:100%}
+.cwa .filters button{border:0;border-radius:8px;padding:.6rem .85rem;background:#126c78;color:white;font-weight:750}
+.cwa .filters a{color:#126c78;font-size:.82rem;font-weight:700}
+.cwa .pills{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0 1rem}
+.cwa .pills a{border:1px solid var(--border);border-radius:50px;padding:.3rem .7rem;color:#154750;font-size:.82rem;text-decoration:none}
+.cwa .pills a[aria-current="page"]{background:#126c78;color:white;border-color:#126c78}
+.cwa .item .decision-published{background:#dff2eb;color:#165c48}
+.cwa .item .decision-rejected{background:#fce6e2;color:#883d32}
+.cwa .split-history{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.6rem}
 </style>
 {% endblock %}
 {% block subpage_content %}
@@ -46,7 +57,7 @@
   </header>
   {% if notice %}<div class="banner" role="status">{{ notice|e }}</div>{% endif %}
   <div class="stats">
-    <div class="stat"><strong>{{ pending|length }}</strong><span>Pending approvals</span></div>
+    <div class="stat"><strong>{{ pending_total }}</strong><span>Pending approvals</span></div>
     <div class="stat"><strong>{{ campaigns|length }}</strong><span>Total campaigns</span></div>
     <div class="stat"><strong>{{ campaigns|selectattr('status','equalto','sent')|list|length }}</strong><span>Campaigns sent</span></div>
   </div>
@@ -54,6 +65,12 @@
   <div class="grid">
     <section class="panel" aria-labelledby="queue-title">
       <div class="panel-head"><div><div class="kicker">Moderation</div><h2 id="queue-title">Pending job &amp; event listings</h2></div><span class="chip wait">Awaiting approval</span></div>
+      <form class="filters" action="/admin" method="get" aria-label="Filter pending approvals">
+        <input type="search" name="q" maxlength="80" placeholder="Find a pending listing" value="{{ q|e }}" aria-label="Search pending listings">
+        <select name="kind" aria-label="Listing type"><option value="all" {% if kind == 'all' %}selected{% endif %}>All types</option><option value="job" {% if kind == 'job' %}selected{% endif %}>Jobs</option><option value="event" {% if kind == 'event' %}selected{% endif %}>Events</option></select>
+        <button type="submit">Filter</button>{% if q or kind != 'all' %}<a href="/admin">Clear</a>{% endif %}
+      </form>
+      <div class="muted" style="margin-bottom:.55rem">Showing {{ pending|length }} of {{ pending_total }} pending listings.</div>
       {% if pending %}<ul class="rows">{% for item in pending %}
         <li class="item">
           <div class="meta"><span class="chip">{{ item.kind|e }}</span><span>Listing #{{ item.id }}</span><span>From user #{{ item.author_id }}</span></div>
@@ -79,15 +96,34 @@
     </section>
   </div>
 
+  <section class="panel" aria-labelledby="decisions-title">
+    <div class="panel-head"><div><div class="kicker">Moderation history</div><h2 id="decisions-title">Recent publication decisions</h2></div><span class="muted">Last 25 decisions · read-only</span></div>
+    {% if history %}<ul class="rows split-history">
+    {% for item in history %}<li class="item">
+      <div class="meta"><span class="chip decision-{{ item.status|e }}">{{ item.status|e }}</span><span>{{ item.kind|e }} #{{ item.id }}</span><span>Submitter #{{ item.author_id }}</span></div>
+      <h3>{{ item.title|e }}</h3><p>{{ item.body|e }}</p>
+    </li>{% endfor %}</ul>
+    {% else %}<div class="empty">No published or rejected decisions to show yet.</div>{% endif %}
+  </section>
+
   <section class="panel" aria-labelledby="campaigns-title">
     <div class="panel-head"><div><div class="kicker">Outreach history</div><h2 id="campaigns-title">Campaigns</h2></div><a href="/admin" class="muted">Refresh status</a></div>
-    {% if campaigns %}<ul class="rows">{% for campaign in campaigns %}
+    <nav class="pills" aria-label="Filter campaigns">
+      {% for filter_value in ['all','draft','sent','cancelled'] %}
+      <a href="/admin?campaign={{ filter_value }}" {% if campaign_filter == filter_value %}aria-current="page"{% endif %}>{{ filter_value|capitalize }}</a>
+      {% endfor %}
+    </nav>
+    {% if visible_campaigns %}<ul class="rows">{% for campaign in visible_campaigns %}
       <li class="item">
         <div class="meta"><span class="chip {{ 'wait' if campaign.status == 'draft' else '' }}">{{ campaign.status|e }}</span><span>Campaign #{{ campaign.id }}</span><span>{{ campaign.created_at|e }}</span></div>
         <h3>{{ campaign.subject|e }}</h3><p>{{ campaign.body|e }}</p>
         {% if campaign.status == 'draft' %}
-        <div class="actions"><form action="/admin/campaigns/{{ campaign.id }}/send" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action">Send to verified alumni</button></form></div>
-        {% else %}<div class="muted" style="margin-top:.6rem">Sent at {{ (campaign.sent_at or 'unknown')|e }}</div>{% endif %}
+        <div class="actions">
+          <form action="/admin/campaigns/{{ campaign.id }}/send" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action" onclick="return confirm('Send this in-app campaign to all verified alumni?')">Send to verified alumni</button></form>
+          <form action="/admin/campaigns/{{ campaign.id }}/cancel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action danger" onclick="return confirm('Cancel this draft? It cannot be sent afterwards.')">Cancel draft</button></form>
+        </div>
+        {% elif campaign.status == 'sent' %}<div class="muted" style="margin-top:.6rem">Sent at {{ (campaign.sent_at or 'unknown')|e }}</div>
+        {% else %}<div class="muted" style="margin-top:.6rem">Cancelled draft · no notifications sent</div>{% endif %}
       </li>
     {% endfor %}</ul>{% else %}<div class="empty">No campaigns yet. Create a draft above to get started.</div>{% endif %}
   </section>
