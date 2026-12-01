@@ -36,6 +36,18 @@ async def demo_gate(request: Request, call_next):
     """
     if os.environ.get("ENV", "development").lower() not in {"prod", "production"}:
         return await call_next(request)
+            path = request.url.path
+
+    protected = (
+        path == "/api"
+        or path.startswith("/api/")
+        or path == "/config"
+        or path.startswith("/config/")
+        or path in {"/docs", "/redoc", "/openapi.json"}
+    )
+
+    if not protected:
+        return await call_next(request)
     username = os.environ.get("DEMO_BASIC_USER", "")
     password = os.environ.get("DEMO_BASIC_PASSWORD", "")
     if not username or len(password) < 16:
