@@ -3,13 +3,13 @@
 {% block content %}
 <div class="app-shell">
   <header class="app-topbar">
-    <a class="brand-wordmark" href="{{ url_for('index_view') }}">CampusWire</a>
+    <a class="brand-wordmark" href="{{ url_for('index_view') }}">UWI Connect</a>
     <nav class="app-topnav" aria-label="App">
       <a class="{{ 'is-active' if request.url.path.startswith('/app') }}" href="{{ url_for('user_home_view') }}">Home</a>
       {% if user.role == 'admin' %}
       <a class="{{ 'is-active' if request.url.path.startswith('/admin') }}" href="{{ url_for('admin_home_view') }}">Admin</a>
       {% endif %}
-      <a href="/docs">API docs</a>
+      <a href="/app" aria-label="Opportunity hub">Opportunities</a>
       <a href="{{ url_for('logout') }}">Sign out</a>
       <span class="app-user">{{ user.username }}</span>
     </nav>

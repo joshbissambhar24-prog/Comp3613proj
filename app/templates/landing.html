@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}CampusWire{% endblock %}
+{% block title %}UWI Connect{% endblock %}
 
 {% block content %}
 <div class="landing">
@@ -18,7 +18,7 @@
   </div>
 
   <header class="landing-nav">
-    <a class="brand-wordmark" href="{{ url_for('index_view') }}">CampusWire</a>
+    <a class="brand-wordmark" href="{{ url_for('index_view') }}">UWI Connect</a>
     <div class="landing-nav-actions">
       {% if user_logged_in %}
       <a class="btn-landing btn-landing-ghost" href="{{ app_home }}">Open boards</a>
@@ -31,7 +31,7 @@
   </header>
 
   <main class="landing-hero">
-    <h1 class="brand-wordmark">CampusWire</h1>
+    <h1 class="brand-wordmark">UWI Connect</h1>
     <p class="landing-lead">
       Connect alumni boards and campaigns in one place, so every opportunity and announcement reaches the right graduates.
     </p>
@@ -44,15 +44,5 @@
       {% endif %}
     </div>
   </main>
-
-  <footer class="landing-foot">
-    <span class="landing-foot-label">Seed accounts after <code>python manage.py init</code></span>
-    <ul class="seed-list">
-      <li><code>admin@uwi.edu</code> / <code>admin-dev</code></li>
-      <li><code>alumni.verified@my.uwi.edu</code> / <code>alumni-dev</code></li>
-      <li><code>alumni.pending@gmail.com</code> / <code>alumni-dev</code></li>
-      <li><code>alumni.fakeuwi@example.com</code> / <code>alumni-dev</code></li>
-    </ul>
-  </footer>
 </div>
 {% endblock %}
