@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}CampusWire{% endblock %}</title>
+    <title>{% block title %}UWI Connect{% endblock %}</title>
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', path='img/favicon.ico')}}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,6 +15,11 @@
         integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
         crossorigin="anonymous"></script>
     <link href="{{ url_for('static', path='css/app.css')}}" rel="stylesheet">
+    <style>
+      :focus-visible { outline: 3px solid #e6a43f !important; outline-offset: 3px; }
+      button, a { touch-action: manipulation; }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+    </style>
     {% block external_css %}{% endblock %}
     {% block internal_css %}{% endblock %}
 </head>
