@@ -67,7 +67,7 @@
   <div class="cw-stats" aria-label="Dashboard statistics">
     <div class="cw-stat"><strong>{{ total_published }}</strong><span>Published opportunities shown</span></div>
     <div class="cw-stat"><strong>{{ total_submissions }}</strong><span>My submissions</span></div>
-    <div class="cw-stat"><strong>{{ total_notifications }}</strong><span>Notifications</span></div>
+    <div class="cw-stat"><strong>{{ total_notifications }}</strong><span>Notifications ({{ unread_count }} unread)</span></div>
   </div>
 
   <div class="cw-grid">
@@ -122,8 +122,8 @@
         <a href="/app?updates=campaign" {% if updates_filter == 'campaign' %}aria-current="page"{% endif %}>Campaigns</a>
       </nav>
       {% endif %}
-      {% if inbox %}<ul class="cw-list">{% for msg in inbox %}
-        <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ 'Campaign' if msg.event_type == 'campaign.sent' else 'Listing' }}</span><span>{{ msg.created_at|e }}</span></div><p>{{ msg.message|e }}</p></li>
+      {% if inbox %}<form method="post" action="/app/notifications/read-all" style="margin-bottom:.7rem"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Mark all as read</button></form><ul class="cw-list">{% for msg in inbox %}
+        <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ 'Campaign' if msg.event_type == 'campaign.sent' else 'Listing' }}</span><span>{{ msg.created_at|e }}</span></div><p>{{ msg.message|e }}</p>{% if not msg.is_read %}<form method="post" action="/app/notifications/{{ msg.id }}/read" style="margin-top:.55rem"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button class="btn btn-sm btn-outline-primary" type="submit">Mark read</button></form>{% else %}<small class="text-muted">Read</small>{% endif %}</li>
       {% endfor %}</ul>{% else %}<div class="cw-empty">No notifications yet. New listings and campaigns will appear here after approval.</div>{% endif %}
     </section>
     <section class="cw-panel" aria-labelledby="mine-title">
@@ -134,7 +134,7 @@
         {% endfor %}
       </nav>
       {% if submissions %}<ul class="cw-list">{% for item in submissions %}
-        <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ item.kind|e }}</span><span class="cw-status {{ 'wait' if item.status == 'pending' else ('rejected' if item.status == 'rejected' else '') }}">{{ item.status|e }}</span></div><h3>{{ item.title|e }}</h3></li>
+        <li class="cw-item"><div class="cw-meta"><span class="cw-type">{{ item.kind|e }}</span><span class="cw-status {{ 'wait' if item.status == 'pending' else ('rejected' if item.status == 'rejected' else '') }}">{{ item.status|e }}</span></div><h3>{{ item.title|e }}</h3>{% if item.status == 'rejected' and decision_reasons.get(item.id) %}<p><strong>Reason:</strong> {{ decision_reasons[item.id]|e }}</p>{% endif %}</li>
       {% endfor %}</ul>{% else %}<div class="cw-empty">You haven't submitted an opportunity yet.</div>{% endif %}
     </section>
   </div>

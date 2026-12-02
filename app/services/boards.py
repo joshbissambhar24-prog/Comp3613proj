@@ -7,6 +7,7 @@ from typing import Any
 from sqlmodel import Session, select
 from app.database import engine
 from app.models.listing import Listing
+from app.models.feature_models import ListingDecision
 from app.services import notifications
 from app.services.accounts import require_verified_alumni
 from app.services.board_auth import get_user
@@ -79,10 +80,17 @@ def publish_listing(admin_id: int, listing_id: int) -> dict[str, Any]:
             "notification_failures": report.failed}
 
 
-def reject_listing(admin_id: int, listing_id: int) -> dict[str, Any]:
+def reject_listing(admin_id: int, listing_id: int, *, reason: str = "") -> dict[str, Any]:
+    """Reject a listing. UI-supplied reason records a decision and notifies the author.
+
+    Legacy callers without a reason keep their original no-notification behavior.
+    """
     user = get_user(admin_id)
     if not user or user["role"] != "admin":
         return {"ok": False, "error": "admin only"}
+    reason = reason.strip()
+    if reason and not (5 <= len(reason) <= 500):
+        return {"ok": False, "error": "reason must be 5-500 characters"}
     with Session(engine) as session:
         listing = session.get(Listing, listing_id)
         if listing is None:
@@ -91,6 +99,18 @@ def reject_listing(admin_id: int, listing_id: int) -> dict[str, Any]:
             return {"ok": False, "error": "listing is not pending"}
         listing.status = "rejected"
         session.add(listing)
+        if reason:
+            session.add(ListingDecision(listing_id=listing.id, admin_id=admin_id,
+                                        reason=reason, created_at=_now()))
         session.commit()
         session.refresh(listing)
-        return {"ok": True, "listing": listing.model_dump()}
+        row = listing.model_dump()
+    if reason:
+        delivery = notifications.notify({
+            "event_type": "listing.rejected",
+            "source_key": f"listing-rejected:{listing_id}",
+            "recipient_ids": [row["author_id"]],
+            "message": f"Your {row['kind']} '{row['title']}' was rejected: {reason}",
+        })
+        return {"ok": True, "listing": row, "notification_failures": delivery.failed}
+    return {"ok": True, "listing": row}

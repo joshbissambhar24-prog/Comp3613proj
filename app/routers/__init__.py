@@ -24,6 +24,7 @@ from . import (
     logout,
     server_config,
     board,
+    notification_read,
 )
 
 api_router.include_router(board.router)

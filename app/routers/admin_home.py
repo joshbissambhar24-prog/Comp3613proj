@@ -14,6 +14,7 @@ from sqlmodel import select
 from app.dependencies.auth import AdminDep
 from app.dependencies.session import SessionDep
 from app.models.listing import Listing
+from app.models.feature_models import ListingDecision
 from app.services import boards, campaigns
 from . import router, templates
 
@@ -65,6 +66,8 @@ async def admin_home_view(request: Request, user: AdminDep, db: SessionDep):
         .limit(25)
     ).all()
 
+    decisions = db.exec(select(ListingDecision)).all()
+    decision_reasons = {entry.listing_id: entry.reason for entry in decisions}
     campaigns_list = campaigns.list_campaigns()
     campaign_filter = request.query_params.get("campaign", "all")
     if campaign_filter not in {"all", "draft", "sent", "cancelled"}:
@@ -82,6 +85,7 @@ async def admin_home_view(request: Request, user: AdminDep, db: SessionDep):
             "q": search,
             "kind": kind,
             "history": history,
+            "decision_reasons": decision_reasons,
             "campaigns": campaigns_list,
             "visible_campaigns": visible_campaigns,
             "campaign_filter": campaign_filter,
@@ -105,10 +109,11 @@ async def publish_listing_ui(
 
 @router.post("/admin/listings/{listing_id}/reject")
 async def reject_listing_ui(
-    listing_id: int, request: Request, user: AdminDep, csrf_token: str = Form(...)
+    listing_id: int, request: Request, user: AdminDep, csrf_token: str = Form(...),
+    reason: str = Form("")
 ):
     _require_csrf(request, csrf_token)
-    result = boards.reject_listing(user.id, listing_id)
+    result = boards.reject_listing(user.id, listing_id, reason=reason)
     state = "rejected" if result.get("ok") else "invalid"
     return RedirectResponse(f"/admin?status={state}", status_code=303)
 
