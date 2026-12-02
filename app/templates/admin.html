@@ -77,7 +77,7 @@
           <h3>{{ item.title|e }}</h3><p>{{ item.body|e }}</p>
           <div class="actions">
             <form action="/admin/listings/{{ item.id }}/publish" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action">Publish &amp; notify</button></form>
-            <form action="/admin/listings/{{ item.id }}/reject" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action danger">Reject</button></form>
+            <form action="/admin/listings/{{ item.id }}/reject" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><label>Rejection reason <textarea name="reason" minlength="5" maxlength="500" rows="2" required placeholder="Explain why the listing was rejected"></textarea></label><button type="submit" class="btn-action danger">Reject with reason</button></form>
           </div>
         </li>
       {% endfor %}</ul>{% else %}<div class="empty">All caught up. No listings await approval.</div>{% endif %}
@@ -102,6 +102,7 @@
     {% for item in history %}<li class="item">
       <div class="meta"><span class="chip decision-{{ item.status|e }}">{{ item.status|e }}</span><span>{{ item.kind|e }} #{{ item.id }}</span><span>Submitter #{{ item.author_id }}</span></div>
       <h3>{{ item.title|e }}</h3><p>{{ item.body|e }}</p>
+      {% if decision_reasons.get(item.id) %}<p><strong>Rejection reason:</strong> {{ decision_reasons[item.id]|e }}</p>{% endif %}
     </li>{% endfor %}</ul>
     {% else %}<div class="empty">No published or rejected decisions to show yet.</div>{% endif %}
   </section>

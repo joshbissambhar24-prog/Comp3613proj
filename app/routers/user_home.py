@@ -14,6 +14,7 @@ from sqlmodel import select
 from app.dependencies.auth import AuthDep
 from app.dependencies.session import SessionDep
 from app.models.listing import Listing
+from app.models.feature_models import NotificationRead, ListingDecision
 from app.services import boards, notifications
 from . import router, templates
 
@@ -70,8 +71,19 @@ async def user_home_view(request: Request, user: AuthDep, db: SessionDep):
     submitted = [row for row in all_submitted if mine_filter == "all" or row.status == mine_filter]
 
     all_notifications = notifications.inbox(user.id) if verified else []
+    read_ids = {row.notification_id for row in db.exec(
+        select(NotificationRead).where(NotificationRead.user_id == user.id)
+    ).all()} if verified else set()
+    for message in all_notifications:
+        message["is_read"] = message["id"] in read_ids
+    unread_count = sum(not item["is_read"] for item in all_notifications)
+    own_listing_ids = [row.id for row in all_submitted]
+    rejection_records = db.exec(select(ListingDecision).where(
+        ListingDecision.listing_id.in_(own_listing_ids)
+    )).all() if verified and own_listing_ids else []
+    decision_reasons = {row.listing_id: row.reason for row in rejection_records}
     inbox = [item for item in all_notifications if updates_filter == "all"
-             or item["event_type"] == ("listing.published" if updates_filter == "listing" else "campaign.sent")]
+             or (item["event_type"].startswith("listing.") if updates_filter == "listing" else item["event_type"] == "campaign.sent")]
     status_code = request.query_params.get("status", "")
 
     return templates.TemplateResponse(
@@ -83,6 +95,8 @@ async def user_home_view(request: Request, user: AuthDep, db: SessionDep):
             "published": published,
             "submissions": submitted,
             "inbox": inbox,
+            "unread_count": unread_count,
+            "decision_reasons": decision_reasons,
             "kind": kind,
             "q": search,
             "mine_filter": mine_filter,
