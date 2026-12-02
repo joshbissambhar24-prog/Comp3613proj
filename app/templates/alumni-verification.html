@@ -1,0 +1,27 @@
+{% extends 'authenticated-base.html' %}
+{% block title %}Alumni eligibility review · UWI Connect{% endblock %}
+{% block subpage_content %}
+<div class="container py-4" style="max-width:980px">
+  <a href="/admin">← Back to admin</a><h1 class="h3 mt-3">Alumni eligibility review</h1>
+  <div role="note" class="alert alert-warning">Classroom demonstration: manual admin approval does not prove control of an institutional email address. A real token-based email verification service is still required for production.</div>
+  {% if notice %}<div role="status" class="alert alert-info">{{ notice|e }}</div>{% endif %}
+  {% if pending %}{% for applicant in pending %}
+    <section class="card mb-3"><div class="card-body">
+      <h2 class="h5">{{ applicant.display_name|e }}</h2>
+      <p class="mb-1 text-muted">{{ applicant.email|e }} · User #{{ applicant.id }}</p>
+      {% if reviews.get(applicant.id) %}<p class="small">Latest review: {{ reviews[applicant.id].status|e }} — {{ reviews[applicant.id].reason|e }}</p>{% endif %}
+      <div class="d-flex gap-3 flex-wrap mt-3">
+        <form method="post" action="/admin/alumni/{{ applicant.id }}/verify">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+          <button class="btn btn-primary" type="submit">Manual approval (demo)</button>
+        </form>
+        <form method="post" action="/admin/alumni/{{ applicant.id }}/reject" class="d-flex gap-2 flex-wrap">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+          <input name="reason" class="form-control" required minlength="5" maxlength="400" placeholder="Reason for rejection">
+          <button class="btn btn-outline-danger" type="submit">Reject review</button>
+        </form>
+      </div>
+    </div></section>
+  {% endfor %}{% else %}<div class="alert alert-light border">No unverified alumni awaiting review.</div>{% endif %}
+</div>
+{% endblock %}
