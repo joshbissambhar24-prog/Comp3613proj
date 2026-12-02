@@ -29,14 +29,15 @@ def _is_authorized(authorization: str | None, username: str, password: str) -> b
 
 
 async def demo_gate(request: Request, call_next):
-    """Require explicit demo credentials on production web routes.
+    """Keep sensitive demo endpoints gated, while normal website pages are public.
 
-    /health remains publicly accessible for Render readiness checks; no other
-    route is exposed without credentials when ENV is production.
+    The application still enforces its own login, JWT cookie, and role checks.
+    Legacy JSON API, operations console, and API documentation remain gated.
     """
     if os.environ.get("ENV", "development").lower() not in {"prod", "production"}:
         return await call_next(request)
-            path = request.url.path
+
+    path = request.url.path
 
     protected = (
         path == "/api"
@@ -52,9 +53,6 @@ async def demo_gate(request: Request, call_next):
     password = os.environ.get("DEMO_BASIC_PASSWORD", "")
     if not username or len(password) < 16:
         return PlainTextResponse("Demo access configuration missing", status_code=503)
-    if request.url.path == "/health":
-        return await call_next(request)
-
     if not _is_authorized(request.headers.get("authorization"), username, password):
         return Response(
             status_code=401,
