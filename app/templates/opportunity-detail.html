@@ -1,0 +1,33 @@
+{% extends 'authenticated-base.html' %}
+{% block title %}Opportunity · UWI Connect{% endblock %}
+{% block subpage_content %}
+<div class="container py-4" style="max-width:900px">
+  <a href="/app">← Back to opportunities</a>
+  <article class="card shadow-sm mt-3"><div class="card-body p-4">
+    <p class="text-uppercase text-muted small mb-2">{{ listing.kind|e }} • Published opportunity</p>
+    <h1 class="h3">{{ listing.title|e }}</h1>
+    {% if details %}
+      {% if details.organizer %}<p><strong>Employer or organizer:</strong> {{ details.organizer|e }}</p>{% endif %}
+      {% if details.location %}<p><strong>Location:</strong> {{ details.location|e }}</p>{% endif %}
+      {% if details.date_or_deadline %}<p><strong>Event date or deadline:</strong> {{ details.date_or_deadline|e }}</p>{% endif %}
+      {% if details.application_url %}<p><a href="{{ details.application_url|e }}" rel="noopener noreferrer nofollow" target="_blank">External opportunity information</a></p>{% endif %}
+    {% endif %}
+    <p style="white-space:pre-wrap">{{ listing.body|e }}</p>
+    <p class="text-muted small">Listing #{{ listing.id }} • Submitted {{ listing.created_at|e }}</p>
+    <div class="d-flex flex-wrap gap-2">
+      <form action="/app/opportunities/{{ listing.id }}/save" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+        <button class="btn btn-outline-primary" type="submit">{{ 'Remove from saved' if saved else 'Save opportunity' }}</button>
+      </form>
+      {% if listing.kind == 'event' %}
+        {% if registered %}<span class="badge bg-success align-self-center">RSVP recorded</span>
+        {% else %}<form action="/app/opportunities/{{ listing.id }}/rsvp" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+          <button class="btn btn-primary" type="submit">Register interest (demo RSVP)</button>
+        </form>{% endif %}
+      {% endif %}
+    </div>
+    {% if listing.kind == 'event' %}<p class="small text-muted mt-3">This is an in-app demonstration RSVP, not external event ticketing.</p>{% endif %}
+  </div></article>
+</div>
+{% endblock %}

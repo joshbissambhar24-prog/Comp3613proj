@@ -1,0 +1,17 @@
+{% extends 'authenticated-base.html' %}
+{% block title %}My profile · UWI Connect{% endblock %}
+{% block subpage_content %}
+<div class="container py-4" style="max-width:850px">
+  <a href="/app">← Back to opportunities</a><h1 class="h3 mt-3">Alumni profile</h1>
+  <p class="text-muted">Account: {{ user.email|e }} · {{ 'Verified' if user.email_verified else 'Verification required' }}</p>
+  {% if notice %}<div role="status" class="alert alert-success">{{ notice|e }}</div>{% endif %}
+  <form method="post" action="/app/profile" class="card p-4 shadow-sm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+    <label class="form-label">Display name<input name="display_name" class="form-control" maxlength="80" required value="{{ user.display_name|e }}"></label>
+    <label class="form-label mt-3">Professional headline<input name="headline" class="form-control" maxlength="120" value="{{ (profile.headline if profile else '')|e }}" placeholder="e.g. Computer science graduate"></label>
+    <label class="form-label mt-3">Interests<input name="interests" class="form-control" maxlength="180" value="{{ (profile.interests if profile else '')|e }}" placeholder="e.g. Software, mentoring, research"></label>
+    <label class="form-label mt-3">Short bio<textarea name="bio" class="form-control" rows="5" maxlength="600">{{ (profile.bio if profile else '')|e }}</textarea></label>
+    <button class="btn btn-primary mt-3" type="submit">Save profile</button>
+  </form>
+</div>
+{% endblock %}

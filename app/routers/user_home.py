@@ -14,6 +14,7 @@ from sqlmodel import select
 from app.dependencies.auth import AuthDep
 from app.dependencies.session import SessionDep
 from app.models.listing import Listing
+from app.models.feature_models import OpportunityMetadata
 from app.models.feature_models import NotificationRead, ListingDecision
 from app.services import boards, notifications
 from . import router, templates
@@ -114,10 +115,15 @@ async def user_home_view(request: Request, user: AuthDep, db: SessionDep):
 async def submit_listing_ui(
     request: Request,
     user: AuthDep,
+    db: SessionDep,
     csrf_token: str = Form(...),
     kind: str = Form(...),
     title: str = Form(...),
     body: str = Form(...),
+    organizer: str = Form(""),
+    location: str = Form(""),
+    date_or_deadline: str = Form(""),
+    application_url: str = Form(""),
 ):
     """Submit a pending job/event through the existing service as the signed-in user."""
     _require_csrf(request, csrf_token)
@@ -129,6 +135,21 @@ async def submit_listing_ui(
     if kind not in {"job", "event"} or not (3 <= len(title) <= 120) or not (5 <= len(body) <= 2000):
         return RedirectResponse("/app?status=invalid", status_code=303)
     result = boards.submit_listing(user.id, kind=kind, title=title, body=body)
+    if result.get("ok"):
+        organizer, location = organizer.strip()[:120], location.strip()[:160]
+        date_or_deadline = date_or_deadline.strip()[:80]
+        application_url = application_url.strip()[:400]
+        if application_url:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(application_url)
+            if parsed.scheme.lower() not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
+                application_url = ""  # Never render untrusted javascript/data links.
+        metadata = OpportunityMetadata(listing_id=result["listing"]["id"],
+                                       organizer=organizer, location=location,
+                                       date_or_deadline=date_or_deadline,
+                                       application_url=application_url)
+        db.add(metadata)
+        db.commit()
     return RedirectResponse(
         "/app?status=submitted" if result.get("ok") else "/app?status=invalid",
         status_code=303,
