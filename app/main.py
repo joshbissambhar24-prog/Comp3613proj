@@ -55,6 +55,20 @@ async def recover_uninitialized_db(request: Request, call_next):
             raise
 
 
+# Restrict the inherited X-User-Id API when running in production.
+# These routes have not been migrated to session/JWT authorization.
+@app.middleware("http")
+async def block_unsafe_legacy_api_in_production(request: Request, call_next):
+    from fastapi.responses import JSONResponse
+    path = request.url.path
+    restricted = ("/api/boards", "/api/admin", "/api/notifications", "/api/auth/verify-email")
+    if get_settings().env.casefold() == "production" and any(
+        path == prefix or path.startswith(prefix + "/") for prefix in restricted
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Legacy API disabled in production; use authenticated website"})
+    return await call_next(request)
+
+
 # Outer access gate for classroom demonstrations; /health remains public.
 app.middleware('http')(demo_gate)
 
