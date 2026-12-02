@@ -90,7 +90,7 @@
         {% for item in published %}
         <li class="cw-item">
           <div class="cw-meta"><span class="cw-type">{{ item.kind|e }}</span><span>Listing #{{ item.id }}</span></div>
-          <h3>{{ item.title|e }}</h3><p>{{ item.body|e }}</p>
+          <h3><a href="/app/opportunities/{{ item.id }}">{{ item.title|e }}</a></h3><p>{{ item.body|e }}</p>
         </li>
         {% endfor %}
       </ul>
@@ -106,6 +106,10 @@
         <label for="new-kind">Listing type<select id="new-kind" name="kind" required><option value="job">Job opportunity</option><option value="event">Alumni event</option></select></label>
         <label for="new-title">Title<input id="new-title" name="title" minlength="3" maxlength="120" required placeholder="e.g. Graduate software engineer"></label>
         <label for="new-body">Description<textarea id="new-body" name="body" rows="5" minlength="5" maxlength="2000" required placeholder="What should alumni know?"></textarea></label>
+        <label>Employer / event organizer<input name="organizer" maxlength="120" placeholder="Optional organization name"></label>
+        <label>Location<input name="location" maxlength="160" placeholder="Optional campus, city or remote"></label>
+        <label>Event date / application deadline<input name="date_or_deadline" maxlength="80" placeholder="Optional date and time"></label>
+        <label>External application / event URL<input name="application_url" maxlength="400" placeholder="Optional https:// link"></label>
         <button class="cw-btn" type="submit">Submit for approval</button>
       </form>
       {% else %}<div class="cw-empty">Submission is unavailable until your account is verified.</div>{% endif %}

@@ -1,0 +1,15 @@
+{% extends 'authenticated-base.html' %}
+{% block title %}Saved opportunities · UWI Connect{% endblock %}
+{% block subpage_content %}
+<div class="container py-4" style="max-width:900px">
+  <a href="/app">← Back to opportunities</a>
+  <h1 class="h3 mt-3">Saved opportunities</h1>
+  {% if listings %}
+    {% for item in listings %}<article class="card my-3"><div class="card-body">
+      <span class="small text-muted">{{ item.kind|capitalize }} · Published</span>
+      <h2 class="h5"><a href="/app/opportunities/{{ item.id }}">{{ item.title|e }}</a></h2>
+      <p style="white-space:pre-wrap">{{ item.body|e }}</p>
+    </div></article>{% endfor %}
+  {% else %}<p class="alert alert-light border">No saved opportunities yet. Use “Save opportunity” on an opportunity details page.</p>{% endif %}
+</div>
+{% endblock %}

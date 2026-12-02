@@ -24,6 +24,7 @@ from . import (
     logout,
     server_config,
     board,
+    alumni_extras,
     notification_read,
 )
 
