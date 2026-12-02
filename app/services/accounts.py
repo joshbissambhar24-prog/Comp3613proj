@@ -13,15 +13,16 @@ from app.utilities.security import encrypt_password
 
 
 def looks_like_uwi_email(email: str) -> bool:
-    # DEFECT: substring check, not a real institutional domain allowlist
-    return "uwi" in email.lower() or "my.uwi" in email.lower()
+    # Exact institutional domains: do not trust substrings such as fakeuwi@example.com.
+    parts = email.strip().casefold().rsplit("@", 1)
+    return len(parts) == 2 and bool(parts[0]) and parts[1] in {"my.uwi.edu", "uwi.edu"}
 
 
 def register(
     email: str, password: str, display_name: str, *, role: str = "alumni"
 ) -> dict[str, Any]:
-    if role not in {"alumni", "admin"}:
-        return {"ok": False, "error": "role must be alumni|admin"}
+    if role != "alumni":
+        return {"ok": False, "error": "public registration creates alumni accounts only"}
     with Session(engine) as session:
         try:
             user = User(
