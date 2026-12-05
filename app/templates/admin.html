@@ -1,5 +1,5 @@
 {% extends "authenticated-base.html" %}
-{% block title %}Admin dashboard · UWI Connect{% endblock %}
+{% block title %}Admin dashboard Â· UWI Connect{% endblock %}
 {% block internal_css %}
 <style>
 .cwa{--ink:#123a43;--teal:#0d6772;--border:#d9e6e7;display:grid;gap:1.2rem}
@@ -31,16 +31,35 @@
 .cwa .btn-action.danger:hover{background:#fce3df}
 .cwa label{display:grid;gap:.25rem;font-size:.84rem;font-weight:750;color:#23505a}
 .cwa .form{display:grid;gap:.7rem}
-.cwa input,.cwa textarea{width:100%;border:1px solid #b9d0d3;border-radius:8px;padding:.65rem .75rem;background:#fff;color:#163e46;font:inherit}
-.cwa input:focus,.cwa textarea:focus{outline:2px solid #61afba;outline-offset:1px}
+.cwa input,.cwa textarea,.cwa select{width:100%;border:1px solid #b9d0d3;border-radius:8px;padding:.65rem .75rem;background:#fff;color:#163e46;font:inherit}
+.cwa input:focus,.cwa textarea:focus,.cwa select:focus{outline:2px solid #61afba;outline-offset:1px}
 .cwa .empty{border:1px dashed #bfd3d6;border-radius:9px;background:#fcfefe;text-align:center;color:#69858a;padding:1.15rem;font-size:.87rem}
 .cwa .note{border-left:4px solid #d9a75b;padding:.8rem 1rem;color:#675537;background:#fff9ee;border-radius:0 9px 9px 0;font-size:.83rem}
 @media(max-width:740px){.cwa .grid{grid-template-columns:1fr}.cwa .stats{gap:.5rem}.cwa .stat{padding:.65rem}.cwa .stat strong{font-size:1.3rem}}
 
-.cwa .filters{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin:.65rem 0 1rem}
-.cwa .filters input,.cwa .filters select{width:auto;flex:1;min-width:130px;max-width:100%}
-.cwa .filters button{border:0;border-radius:8px;padding:.6rem .85rem;background:#126c78;color:white;font-weight:750}
-.cwa .filters a{color:#126c78;font-size:.82rem;font-weight:700}
+/* Give search room to breathe; labels stay visible on small screens. */
+.cwa .filters{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(130px,1fr) auto;gap:.7rem;align-items:end;margin:.7rem 0 .85rem}
+.cwa .filters .filter-field{min-width:0;display:grid;gap:.3rem;font-size:.78rem}
+.cwa .filters .filter-field input,.cwa .filters .filter-field select{display:block;width:100%;min-width:0;max-width:100%;height:42px}
+.cwa .filters .filter-button{border:0;border-radius:8px;padding:.65rem 1rem;min-height:42px;background:#126c78;color:white;font-weight:750;cursor:pointer}
+.cwa .filters .filter-button:hover{background:#104e57}
+.cwa .filters .clear-link{color:#126c78;font-size:.82rem;font-weight:700;grid-column:1/-1;justify-self:start}
+@media(max-width:1080px){.cwa .filters{grid-template-columns:minmax(0,1fr) minmax(125px,.65fr)}.cwa .filters .filter-button{grid-column:1/-1}}
+@media(max-width:560px){.cwa .filters{grid-template-columns:minmax(0,1fr)}.cwa .filters .filter-button{grid-column:1/-1;width:100%}}
+/* Keep the primary action easy to find; reveal rejection details only when needed. */
+.cwa .decision-actions{display:grid;gap:.7rem;margin-top:1rem}
+.cwa .decision-actions form{margin:0}
+.cwa .decision-actions .approve-form .btn-action{min-height:42px}
+.cwa .reject-disclosure{border:1px solid #d8e5e6;border-radius:9px;background:white;overflow:hidden}
+.cwa .reject-disclosure summary{padding:.65rem .8rem;cursor:pointer;font-size:.86rem;font-weight:750;color:#8e443b;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.cwa .reject-disclosure summary::-webkit-details-marker{display:none}
+.cwa .reject-disclosure summary::after{content:'â–¾';font-size:1rem;transition:transform .15s ease}
+.cwa .reject-disclosure[open] summary::after{transform:rotate(180deg)}
+.cwa .reject-disclosure[open] summary{border-bottom:1px solid #e3ecec}
+.cwa .reject-form{display:grid;gap:.7rem;padding:.8rem}
+.cwa .reject-form textarea{min-height:84px;resize:vertical}
+.cwa .reject-form button{justify-self:start}
+@media(max-width:560px){.cwa .decision-actions .approve-form button,.cwa .reject-form button{width:100%}}
 .cwa .pills{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0 1rem}
 .cwa .pills a{border:1px solid var(--border);border-radius:50px;padding:.3rem .7rem;color:#154750;font-size:.82rem;text-decoration:none}
 .cwa .pills a[aria-current="page"]{background:#126c78;color:white;border-color:#126c78}
@@ -53,7 +72,7 @@
 <div class="cwa">
   <header class="head">
     <div><div class="kicker">Administration / Publishing desk</div><h1>Manage UWI Connect</h1><div class="muted">Review alumni submissions, publish opportunities and notify the verified audience.</div></div>
-    <span class="tag">● Administrator <a href="/admin/alumni" style="margin-left:.75rem">Alumni eligibility queue</a></span>
+    <span class="tag">â— Administrator <a href="/admin/alumni" style="margin-left:.75rem">Alumni eligibility queue</a></span>
   </header>
   {% if notice %}<div class="banner" role="status">{{ notice|e }}</div>{% endif %}
   <div class="stats">
@@ -66,18 +85,29 @@
     <section class="panel" aria-labelledby="queue-title">
       <div class="panel-head"><div><div class="kicker">Moderation</div><h2 id="queue-title">Pending job &amp; event listings</h2></div><span class="chip wait">Awaiting approval</span></div>
       <form class="filters" action="/admin" method="get" aria-label="Filter pending approvals">
-        <input type="search" name="q" maxlength="80" placeholder="Find a pending listing" value="{{ q|e }}" aria-label="Search pending listings">
-        <select name="kind" aria-label="Listing type"><option value="all" {% if kind == 'all' %}selected{% endif %}>All types</option><option value="job" {% if kind == 'job' %}selected{% endif %}>Jobs</option><option value="event" {% if kind == 'event' %}selected{% endif %}>Events</option></select>
-        <button type="submit">Filter</button>{% if q or kind != 'all' %}<a href="/admin">Clear</a>{% endif %}
+        <label class="filter-field"><span>Search listings</span><input type="search" name="q" maxlength="80" placeholder="Job title or keyword" value="{{ q|e }}"></label>
+        <label class="filter-field"><span>Listing type</span><select name="kind"><option value="all" {% if kind == 'all' %}selected{% endif %}>All types</option><option value="job" {% if kind == 'job' %}selected{% endif %}>Jobs</option><option value="event" {% if kind == 'event' %}selected{% endif %}>Events</option></select></label>
+        <button class="filter-button" type="submit">Apply filters</button>
+        {% if q or kind != 'all' %}<a class="clear-link" href="/admin">Clear filters</a>{% endif %}
       </form>
-      <div class="muted" style="margin-bottom:.55rem">Showing {{ pending|length }} of {{ pending_total }} pending listings.</div>
+      <div class="muted" style="margin-bottom:.75rem">Showing {{ pending|length }} of {{ pending_total }} pending {{ 'listing' if pending_total == 1 and pending|length == 1 else 'listings' }}.</div>
       {% if pending %}<ul class="rows">{% for item in pending %}
         <li class="item">
           <div class="meta"><span class="chip">{{ item.kind|e }}</span><span>Listing #{{ item.id }}</span><span>From user #{{ item.author_id }}</span></div>
           <h3>{{ item.title|e }}</h3><p>{{ item.body|e }}</p>
-          <div class="actions">
-            <form action="/admin/listings/{{ item.id }}/publish" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action">Publish &amp; notify</button></form>
-            <form action="/admin/listings/{{ item.id }}/reject" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><label>Rejection reason <textarea name="reason" minlength="5" maxlength="500" rows="2" required placeholder="Explain why the listing was rejected"></textarea></label><button type="submit" class="btn-action danger">Reject with reason</button></form>
+          <div class="decision-actions">
+            <form class="approve-form" action="/admin/listings/{{ item.id }}/publish" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+              <button type="submit" class="btn-action">Publish &amp; notify</button>
+            </form>
+            <details class="reject-disclosure">
+              <summary>Reject listing</summary>
+              <form class="reject-form" action="/admin/listings/{{ item.id }}/reject" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token|e }}">
+                <label>Reason for rejection<textarea name="reason" minlength="5" maxlength="500" rows="3" required placeholder="Explain the reason to the applicant"></textarea></label>
+                <button type="submit" class="btn-action danger">Confirm rejection</button>
+              </form>
+            </details>
           </div>
         </li>
       {% endfor %}</ul>{% else %}<div class="empty">All caught up. No listings await approval.</div>{% endif %}
@@ -97,7 +127,7 @@
   </div>
 
   <section class="panel" aria-labelledby="decisions-title">
-    <div class="panel-head"><div><div class="kicker">Moderation history</div><h2 id="decisions-title">Recent publication decisions</h2></div><span class="muted">Last 25 decisions · read-only</span></div>
+    <div class="panel-head"><div><div class="kicker">Moderation history</div><h2 id="decisions-title">Recent publication decisions</h2></div><span class="muted">Last 25 decisions Â· read-only</span></div>
     {% if history %}<ul class="rows split-history">
     {% for item in history %}<li class="item">
       <div class="meta"><span class="chip decision-{{ item.status|e }}">{{ item.status|e }}</span><span>{{ item.kind|e }} #{{ item.id }}</span><span>Submitter #{{ item.author_id }}</span></div>
@@ -124,7 +154,7 @@
           <form action="/admin/campaigns/{{ campaign.id }}/cancel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|e }}"><button type="submit" class="btn-action danger" onclick="return confirm('Cancel this draft? It cannot be sent afterwards.')">Cancel draft</button></form>
         </div>
         {% elif campaign.status == 'sent' %}<div class="muted" style="margin-top:.6rem">Sent at {{ (campaign.sent_at or 'unknown')|e }}</div>
-        {% else %}<div class="muted" style="margin-top:.6rem">Cancelled draft · no notifications sent</div>{% endif %}
+        {% else %}<div class="muted" style="margin-top:.6rem">Cancelled draft Â· no notifications sent</div>{% endif %}
       </li>
     {% endfor %}</ul>{% else %}<div class="empty">No campaigns yet. Create a draft above to get started.</div>{% endif %}
   </section>
