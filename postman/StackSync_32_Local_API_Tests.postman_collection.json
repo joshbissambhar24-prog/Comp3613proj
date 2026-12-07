@@ -1,0 +1,1178 @@
+{
+  "info": {
+    "_postman_id": "96cb92e6-5aad-4acf-94c3-a54b0bd6c530",
+    "name": "StackSync UWI Connect - 32 Local API Workflow Tests",
+    "description": "LOCAL DEVELOPMENT ONLY: Run all requests in order. The legacy API authenticates via X-User-Id and is deliberately blocked on production. Tests create two synthetic listings and one campaign each run. Derived from the main-branch API implementation; results are not claimed until you run them. Uses classroom DEMO credentials only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@uwi.edu",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "admin-dev",
+      "type": "string"
+    },
+    {
+      "key": "verifiedEmail",
+      "value": "alumni.verified@my.uwi.edu",
+      "type": "string"
+    },
+    {
+      "key": "verifiedPassword",
+      "value": "alumni-dev",
+      "type": "string"
+    },
+    {
+      "key": "unverifiedEmail",
+      "value": "alumni.pending@gmail.com",
+      "type": "string"
+    },
+    {
+      "key": "unverifiedPassword",
+      "value": "alumni-dev",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health and seeded accounts",
+      "item": [
+        {
+          "name": "01 | Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Run this first: creates a unique run ID and clears IDs from previous runs."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"testRunId\", String(Date.now()) + \"-\" + Math.floor(Math.random() * 10000));",
+                  " [\"adminId\",\"verifiedId\",\"unverifiedId\",\"listingId\",\"campaignId\",\"rejectedListingId\"].forEach(function (key) { pm.collectionVariables.unset(key); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Application reports healthy\", function () {",
+                  "    const body = pm.response.json(); pm.expect(body.ok).to.eql(true); pm.expect(body.status).to.eql(\"ok\");",
+                  "});",
+                  "pm.test(\"Scenario is UWI Connect\", function () {",
+                  "    pm.expect(pm.response.json().scenario).to.eql(\"uwi-connect\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 | Admin login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Authenticated user is administrator\", function () {",
+                  "    const u=pm.response.json().user; pm.expect(u.role).to.eql(\"admin\"); pm.expect(u.id).to.be.a(\"number\"); pm.expect(u).not.to.have.property(\"password\"); pm.collectionVariables.set(\"adminId\", String(u.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 | Verified alumni login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{verifiedEmail}}\",\n  \"password\": \"{{verifiedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Verified alumni identified\", function () {",
+                  "    const u=pm.response.json().user; pm.expect(u.role).to.eql(\"alumni\"); pm.expect(Number(u.email_verified)).to.eql(1); pm.collectionVariables.set(\"verifiedId\", String(u.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 | Unverified alumni login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{unverifiedEmail}}\",\n  \"password\": \"{{unverifiedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Unverified alumni identified\", function () {",
+                  "    const u=pm.response.json().user; pm.expect(u.role).to.eql(\"alumni\"); pm.expect(Number(u.email_verified)).to.eql(0); pm.collectionVariables.set(\"unverifiedId\", String(u.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 | Invalid login is denied",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "The app may serve an HTML 401 page. Status is the assertion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"not-the-right-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 | Public board browsing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/boards",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Browse response contains listing array\", function () {",
+                  "    pm.expect(pm.response.json().listings).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Authorization and validation",
+      "item": [
+        {
+          "name": "07 | Admin pending listings requires X-User-Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/listings/pending",
+            "description": "No X-User-Id header is deliberately supplied."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 | Non-integer X-User-Id rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "not-a-number",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/pending",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 | Non-admin cannot see pending listings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/pending",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 | Unverified alumni cannot submit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{unverifiedId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/listings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"job\",\n  \"title\": \"Denied {{testRunId}}\",\n  \"body\": \"This record should never be created.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Verification gate blocks submission\", function () {",
+                  "    pm.expect(pm.response.json().detail).to.include(\"email not verified\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 | Alumni cannot create admin campaign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/campaigns",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Not allowed {{testRunId}}\",\n  \"body\": \"Attempt from an alumni account.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Campaign creation enforces admin role\", function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"admin only\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 | Invalid listing kind rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/listings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"movie\",\n  \"title\": \"Bad kind {{testRunId}}\",\n  \"body\": \"Not a job or an event.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Service validates listing type\", function () {",
+                  "    pm.expect(pm.response.json().detail).to.include(\"job|event\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 | Missing title rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/listings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"job\",\n  \"body\": \"A title is mandatory.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 422\", function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 | Submit without actor ID rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/listings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"job\",\n  \"title\": \"Missing actor {{testRunId}}\",\n  \"body\": \"Missing X-User-Id.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Listing approval and notification",
+      "item": [
+        {
+          "name": "15 | Verified alumni submits job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/listings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"job\",\n  \"title\": \"PM Test Job {{testRunId}}\",\n  \"body\": \"Postman automated test listing; classroom data only.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Listing starts pending and belongs to verified alumnus\", function () {",
+                  "    const v=pm.response.json().listing; pm.expect(v.status).to.eql(\"pending\"); pm.expect(v.kind).to.eql(\"job\"); pm.expect(Number(v.author_id)).to.eql(Number(pm.collectionVariables.get(\"verifiedId\"))); pm.collectionVariables.set(\"listingId\", String(v.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 | Pending list includes the new job",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/pending",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Admin queue contains new pending listing\", function () {",
+                  "    const found=pm.response.json().listings.find(x=>Number(x.id)===Number(pm.collectionVariables.get(\"listingId\"))); pm.expect(found).to.exist; pm.expect(found.status).to.eql(\"pending\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 | Alumni cannot publish listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/{{listingId}}/publish",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Publish action is restricted to admins\", function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"admin only\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 | Admin publishes job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/{{listingId}}/publish",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Listing is published\", function () {",
+                  "    const b=pm.response.json(); pm.expect(b.ok).to.eql(true); pm.expect(b.listing.status).to.eql(\"published\"); pm.expect(Number(b.listing.id)).to.eql(Number(pm.collectionVariables.get(\"listingId\")));",
+                  "});",
+                  "pm.test(\"No observer failure reported\", function () {",
+                  "    pm.expect(pm.response.json().notification_failures).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 | Published job appears on public board",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/boards?kind=job",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Published listing is discoverable\", function () {",
+                  "    const b=pm.response.json().listings; pm.expect(b.some(x=>Number(x.id)===Number(pm.collectionVariables.get(\"listingId\")) && x.status===\"published\")).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 | Verified alumnus receives listing notification",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Matching listing notification delivered once\", function () {",
+                  "    const ls=pm.response.json().notifications.filter(n=>n.event_type===\"listing.published\" && n.message.includes(\"[listing:\" + pm.collectionVariables.get(\"listingId\") + \"]\")); pm.expect(ls.length).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 | Unverified alumnus excluded from listing notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{unverifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"No test listing notification for unverified alumnus\", function () {",
+                  "    const ls=pm.response.json().notifications.filter(n=>n.event_type===\"listing.published\" && n.message.includes(\"[listing:\" + pm.collectionVariables.get(\"listingId\") + \"]\")); pm.expect(ls.length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 | Repeated publish does not deliver again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/{{listingId}}/publish",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Already-published listing is rejected\", function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"listing is not pending\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Campaign Observer workflow",
+      "item": [
+        {
+          "name": "23 | Admin creates campaign draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/campaigns",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Postman Campaign {{testRunId}}\",\n  \"body\": \"Career fair announcement for a synthetic StackSync classroom regression test.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Campaign starts in draft state\", function () {",
+                  "    const c=pm.response.json().campaign; pm.expect(c.status).to.eql(\"draft\"); pm.collectionVariables.set(\"campaignId\",String(c.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 | Campaign draft appears in admin list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/campaigns",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"New campaign is listed as draft\", function () {",
+                  "    const c=pm.response.json().campaigns.find(x=>Number(x.id)===Number(pm.collectionVariables.get(\"campaignId\"))); pm.expect(c).to.exist; pm.expect(c.status).to.eql(\"draft\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 | Admin sends campaign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/campaigns/{{campaignId}}/send",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Campaign marked sent\", function () {",
+                  "    const c=pm.response.json().campaign; pm.expect(c.status).to.eql(\"sent\"); pm.expect(c.sent_at).to.exist;",
+                  "});",
+                  "pm.test(\"Observers report no delivery failures\", function () {",
+                  "    pm.expect(pm.response.json().notification_failures).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 | Duplicate campaign send blocked",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/campaigns/{{campaignId}}/send",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"A sent campaign cannot be resent\", function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"campaign already sent\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 | Verified alumnus receives campaign once",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Exactly one campaign event from this run\", function () {",
+                  "    const ls=pm.response.json().notifications.filter(n=>n.event_type===\"campaign.sent\" && n.message.includes(\"[campaign:\" + pm.collectionVariables.get(\"campaignId\") + \"]\")); pm.expect(ls.length).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 | Unverified alumnus excluded from campaign",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{unverifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"No test campaign notification for unverified alumnus\", function () {",
+                  "    const ls=pm.response.json().notifications.filter(n=>n.event_type===\"campaign.sent\" && n.message.includes(\"[campaign:\" + pm.collectionVariables.get(\"campaignId\") + \"]\")); pm.expect(ls.length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Rejection regression",
+      "item": [
+        {
+          "name": "29 | Verified alumnus submits second job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/listings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"job\",\n  \"title\": \"PM Reject Test {{testRunId}}\",\n  \"body\": \"This synthetic listing will be rejected by the admin.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Second listing starts pending\", function () {",
+                  "    const ls=pm.response.json().listing; pm.expect(ls.status).to.eql(\"pending\"); pm.collectionVariables.set(\"rejectedListingId\",String(ls.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 | Admin rejects pending job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{adminId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/listings/{{rejectedListingId}}/reject",
+            "description": "The legacy JSON reject endpoint does not accept a reason; reason-based UI notifications are tested separately by pytest."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Listing status becomes rejected\", function () {",
+                  "    const ls=pm.response.json().listing; pm.expect(ls.status).to.eql(\"rejected\"); pm.expect(Number(ls.id)).to.eql(Number(pm.collectionVariables.get(\"rejectedListingId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 | Rejected job not publicly visible",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/boards?kind=job",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Rejected listing excluded from public board\", function () {",
+                  "    pm.expect(pm.response.json().listings.some(x=>Number(x.id)===Number(pm.collectionVariables.get(\"rejectedListingId\")))).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 | Rejected job did not trigger published event",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{verifiedId}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"No published event for rejected listing\", function () {",
+                  "    const ls=pm.response.json().notifications.filter(n=>n.event_type===\"listing.published\" && n.message.includes(\"[listing:\" + pm.collectionVariables.get(\"rejectedListingId\") + \"]\")); pm.expect(ls.length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
